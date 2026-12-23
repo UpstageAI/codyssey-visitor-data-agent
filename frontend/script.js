@@ -5,6 +5,7 @@ const log = document.getElementById("log");
 const waiting = document.getElementById("waiting");
 const failure = document.getElementById("failure");
 
+const API = window.API_BASE || "";
 const CHAT_ERROR = "답을 받지 못했습니다. 잠시 뒤 다시 보내 주세요.";
 // 대화 식별자는 주소(?c=)에 두고, 주소 없이 열었을 때를 위해 마지막 식별자를 브라우저에도 둔다.
 let conversationId = new URLSearchParams(location.search).get("c") || localStorage.getItem("lastConversation");
@@ -45,7 +46,7 @@ function remember(id) {
 async function loadSummary() {
   const box = document.getElementById("summary");
   try {
-    const s = await (await fetch("/api/summary")).json();
+    const s = await (await fetch(`${API}/api/summary`)).json();
     box.textContent = `데이터 ${s.period} | ${s.count.toLocaleString()}행 | 일평균 관람객 ${s.daily_mean.toLocaleString()}명 | 최근 추세 ${s.trend}`;
   } catch {
     box.textContent = "데이터 요약을 불러오지 못했습니다.";
@@ -55,7 +56,7 @@ async function loadSummary() {
 async function loadConversation() {
   if (!conversationId) return;
   try {
-    const response = await fetch(`/api/conversations/${conversationId}`);
+    const response = await fetch(`${API}/api/conversations/${conversationId}`);
     const data = await response.json();
     if (!response.ok) throw new Error(data.error);
     if (data.messages.length === 0) return;
@@ -76,7 +77,7 @@ form.addEventListener("submit", async (event) => {
   waiting.hidden = false;
   sendButton.disabled = true;
   try {
-    const response = await fetch("/api/chat", {
+    const response = await fetch(`${API}/api/chat`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ message, conversation_id: conversationId }),
@@ -106,7 +107,7 @@ document.getElementById("new-chat").addEventListener("click", () => {
 
 document.getElementById("delete-chat").addEventListener("click", async () => {
   if (!conversationId) return;
-  const response = await fetch(`/api/conversations/${conversationId}`, { method: "DELETE" });
+  const response = await fetch(`${API}/api/conversations/${conversationId}`, { method: "DELETE" });
   if (!response.ok) {
     showFailure("대화를 지우지 못했습니다.");
     return;

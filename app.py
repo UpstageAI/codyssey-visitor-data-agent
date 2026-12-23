@@ -1,9 +1,11 @@
 import json
 import logging
+import os
 import secrets
 
 from dotenv import load_dotenv
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
@@ -15,6 +17,13 @@ logger = logging.getLogger(__name__)
 logging.getLogger("httpx").setLevel(logging.WARNING)  # 요청 주소가 로그에 남지 않게
 
 app = FastAPI(title="독립기념관 관람객 데이터 도우미")
+# 화면을 다른 주소에 따로 배포했을 때 그 주소의 요청만 받는다(쉼표로 여러 개). 비우면 같은 주소만.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[o for o in os.environ.get("ALLOWED_ORIGINS", "").split(",") if o],
+    allow_methods=["GET", "POST", "DELETE"],
+    allow_headers=["Content-Type"],
+)
 
 DAILY_QUESTION_LIMIT = 300  # 공개 주소라 하루 질문 수를 묶는다(데이터베이스로 셈)
 CHAT_ERROR = "답을 받지 못했습니다. 잠시 뒤 다시 보내 주세요."

@@ -1,0 +1,4 @@
+{
+  "buildCommand": "echo \"window.API_BASE = '$API_BASE';\" > config.js",
+  "outputDirectory": "."
+}
