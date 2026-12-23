@@ -10,10 +10,10 @@ from pathlib import Path
 
 import matplotlib
 
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402 - 그림 창 없이 그리도록 백엔드를 먼저 정한다
-import pandas as pd  # noqa: E402
-from matplotlib import font_manager  # noqa: E402
+matplotlib.use("Agg")  # 그림 창 없이 파일로만 그린다
+import matplotlib.pyplot as plt
+import pandas as pd
+from matplotlib import font_manager
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "독립기념관 일별 관람객수_20260531.csv"
@@ -68,7 +68,8 @@ def report_raw(raw: pd.DataFrame) -> None:
     span = pd.date_range(raw["date"].min(), raw["date"].max(), freq="D")
     print(f"원본 {len(raw)}행, {raw['date'].min():%Y-%m-%d} ~ {raw['date'].max():%Y-%m-%d}")
     print(f"원본 같은 날짜 두 행: {raw['date'].duplicated().sum()}건")
-    print(f"원본 빠진 날: {len(span.difference(raw['date']))}일, 관람객 0명인 날: {(raw['visitors'] == 0).sum()}일")
+    gaps, zeros = len(span.difference(raw["date"])), (raw["visitors"] == 0).sum()
+    print(f"원본 빠진 날: {gaps}일, 관람객 0명인 날: {zeros}일")
     top = raw.nlargest(3, "visitors")
     print("원본 큰 값:", ", ".join(f"{r.date:%Y-%m-%d} {r.visitors:,}" for r in top.itertuples()))
 
@@ -165,10 +166,16 @@ def main() -> None:
     for r in daily[daily["is_outlier"]].itertuples():
         print(f"  {r.date:%Y-%m-%d}({r.weekday}) {r.visitors:,}")
     print("metrics:", json.dumps(summary["metrics"], ensure_ascii=False))
-    print("요일별 평균:", daily.groupby("weekday")["visitors"].mean().reindex(WEEKDAYS).round(0).to_dict())
+    print(
+        "요일별 평균:",
+        daily.groupby("weekday")["visitors"].mean().reindex(WEEKDAYS).round(0).to_dict(),
+    )
     print("월별 합계 · 전월 대비 · 전년 같은 달 대비(최근 6개월):")
     print(months.tail(6).round(1).to_string())
-    print("7일 이동평균 · 직전 7일 대비(마지막 날):", frame[["ma7", "wow_pct"]].iloc[-1].round(1).to_dict())
+    print(
+        "7일 이동평균 · 직전 7일 대비(마지막 날):",
+        frame[["ma7", "wow_pct"]].iloc[-1].round(1).to_dict(),
+    )
 
 
 if __name__ == "__main__":
