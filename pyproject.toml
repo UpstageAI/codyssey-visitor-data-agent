@@ -8,7 +8,7 @@ dependencies = [
     "matplotlib==3.10.3",
     "openai==3.76.1",
     "pandas==2.3.3",
-    "python-dotenv==1.2.1",
+    "python-dotenv==1.2.2",
     "uvicorn==0.58.0",
 ]
 
