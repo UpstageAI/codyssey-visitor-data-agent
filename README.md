@@ -22,7 +22,7 @@
 | 답 대조 대화(함수 호출 표시) | [docs/screens/chat.png](docs/screens/chat.png) |
 | 나눈 화면 주소에서 같은 대화 | [docs/screens/split-web.png](docs/screens/split-web.png) |
 
-데이터를 새로 받아 정제 · 요약을 다시 만들 때(내려받은 원본을 `data/` 에 같은 이름으로 둔 뒤):
+정제 · 요약을 다시 만들 때(같은 원본으로. 새로 받은 원본이면 `analysis/build_summary.py` 의 `RAW` 파일 이름과 `START` · `END` 기간, 차트 제목을 함께 고친다):
 
 ```bash
 uv run python analysis/build_summary.py

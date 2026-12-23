@@ -76,4 +76,8 @@ def questions_today() -> int:
         f"?role=eq.user&created_at=gte.{midnight}&select=id",
         headers={"Prefer": "count=exact", "Range": "0-0"},
     )
-    return int(response.headers.get("content-range", "*/0").split("/")[-1])
+    total = response.headers.get("content-range", "").rpartition("/")[2]
+    if not total.isdigit():
+        # 셀 수 없으면 상한이 조용히 꺼지지 않게 실패로 본다.
+        raise StoreError(f"질문 수를 셀 수 없음: content-range={total!r}")
+    return int(total)

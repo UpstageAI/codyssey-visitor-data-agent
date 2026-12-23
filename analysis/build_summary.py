@@ -170,6 +170,8 @@ def main() -> None:
         "요일별 평균:",
         daily.groupby("weekday")["visitors"].mean().reindex(WEEKDAYS).round(0).to_dict(),
     )
+    usual = daily[~daily["is_outlier"]].groupby(daily["date"].dt.year)["visitors"].sum()
+    print("이상치를 뺀 연간 합계:", {int(y): int(v) for y, v in usual.items()})
     print("월별 합계 · 전월 대비 · 전년 같은 달 대비(최근 6개월):")
     print(months.tail(6).round(1).to_string())
     print(

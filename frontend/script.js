@@ -49,7 +49,7 @@ async function loadSummary() {
   const box = document.getElementById("summary");
   try {
     const s = await (await fetch(`${API}/api/summary`)).json();
-    box.textContent = `데이터 ${s.period} | ${s.count.toLocaleString()}행 | 일평균 관람객 ${s.daily_mean.toLocaleString()}명 | 최근 추세 ${s.trend}`;
+    box.textContent = `데이터 ${s.period} | ${s.count.toLocaleString()}행 | 일평균 관람객 ${s.daily_mean.toLocaleString()}명 ${s.trend ? ` | 최근 추세 ${s.trend}` : ""}`;
   } catch {
     box.textContent = "데이터 요약을 불러오지 못했습니다.";
   }

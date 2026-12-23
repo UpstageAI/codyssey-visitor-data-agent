@@ -1,6 +1,7 @@
 import json
 import logging
 import os
+import re
 import secrets
 
 from dotenv import load_dotenv
@@ -53,7 +54,8 @@ def summary() -> dict:
         "period": data["period"],
         "count": data["count"],
         "daily_mean": data["metrics"]["daily_mean"],
-        "trend": data["trend"].split(".")[0],  # "증가." 처럼 첫 마디만 띠에 보인다
+        # 사람이 쓴 trend 문장에서 추세 낱말 하나만 띠에 보인다. 없으면 비운다.
+        "trend": next(iter(re.findall(r"증가|감소|유지", data["trend"])), ""),
     }
 
 
