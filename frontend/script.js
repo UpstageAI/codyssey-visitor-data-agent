@@ -1,10 +1,118 @@
-const serverStatus = document.getElementById("server-status");
+const form = document.getElementById("chat-form");
+const input = form.elements.message;
+const sendButton = form.querySelector("button");
+const log = document.getElementById("log");
+const waiting = document.getElementById("waiting");
+const failure = document.getElementById("failure");
 
-fetch("/api/ping")
-  .then((response) => response.json())
-  .then((data) => {
-    serverStatus.textContent = `서버 연결: ${data.status}`;
-  })
-  .catch(() => {
-    serverStatus.textContent = "서버에 연결하지 못했습니다.";
-  });
+const CHAT_ERROR = "답을 받지 못했습니다. 잠시 뒤 다시 보내 주세요.";
+// 대화 식별자는 주소(?c=)에 두고, 주소 없이 열었을 때를 위해 마지막 식별자를 브라우저에도 둔다.
+let conversationId = new URLSearchParams(location.search).get("c") || localStorage.getItem("lastConversation");
+
+function showFailure(text) {
+  failure.textContent = text;
+  failure.hidden = !text;
+}
+
+function callNote(call) {
+  return `[함수 호출: ${call.name} ${call.arguments.start_date} ~ ${call.arguments.end_date}]`;
+}
+
+function addMessage(role, content, calls = []) {
+  const item = document.createElement("li");
+  item.className = role;
+  const who = document.createElement("strong");
+  who.textContent = role === "user" ? "나" : "AI";
+  const text = document.createElement("p");
+  text.textContent = content;
+  item.append(who, text);
+  for (const call of calls) {
+    const note = document.createElement("p");
+    note.className = "call";
+    note.textContent = callNote(call);
+    item.append(note);
+  }
+  log.append(item);
+  item.scrollIntoView({ block: "end" });
+}
+
+function remember(id) {
+  conversationId = id;
+  localStorage.setItem("lastConversation", id);
+  history.replaceState(null, "", `?c=${id}`);
+}
+
+async function loadSummary() {
+  const box = document.getElementById("summary");
+  try {
+    const s = await (await fetch("/api/summary")).json();
+    box.textContent = `데이터 ${s.period} | ${s.count.toLocaleString()}행 | 일평균 관람객 ${s.daily_mean.toLocaleString()}명 | 최근 추세 ${s.trend}`;
+  } catch {
+    box.textContent = "데이터 요약을 불러오지 못했습니다.";
+  }
+}
+
+async function loadConversation() {
+  if (!conversationId) return;
+  try {
+    const response = await fetch(`/api/conversations/${conversationId}`);
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error);
+    if (data.messages.length === 0) return;
+    remember(conversationId);
+    for (const row of data.messages) addMessage(row.role, row.content, row.tool_calls);
+  } catch {
+    showFailure("저장한 대화를 불러오지 못했습니다.");
+  }
+}
+
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const message = input.value.trim();
+  if (!message) return;
+  showFailure("");
+  addMessage("user", message);
+  input.value = "";
+  waiting.hidden = false;
+  sendButton.disabled = true;
+  try {
+    const response = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message, conversation_id: conversationId }),
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      showFailure(data.error || CHAT_ERROR);
+      return;
+    }
+    remember(data.conversation_id);
+    addMessage("assistant", data.answer, data.tool_calls);
+  } catch {
+    showFailure(CHAT_ERROR);
+  } finally {
+    waiting.hidden = true;
+    sendButton.disabled = false;
+  }
+});
+
+document.getElementById("new-chat").addEventListener("click", () => {
+  conversationId = null;
+  localStorage.removeItem("lastConversation");
+  history.replaceState(null, "", location.pathname);
+  log.replaceChildren();
+  showFailure("");
+});
+
+document.getElementById("delete-chat").addEventListener("click", async () => {
+  if (!conversationId) return;
+  const response = await fetch(`/api/conversations/${conversationId}`, { method: "DELETE" });
+  if (!response.ok) {
+    showFailure("대화를 지우지 못했습니다.");
+    return;
+  }
+  document.getElementById("new-chat").click();
+});
+
+loadSummary();
+loadConversation();
