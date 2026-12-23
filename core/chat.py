@@ -25,17 +25,43 @@ def system_prompt() -> str:
     return SYSTEM_FILE.read_text(encoding="utf-8").replace("{summary}", summary.strip())
 
 
-def call_note(call: dict) -> str:
-    args = call["arguments"]
-    return f"[함수 호출: {call['name']} {args.get('start_date')} ~ {args.get('end_date')}]"
-
-
 def history_messages(history: list[dict]) -> list[dict]:
-    """저장한 대화를 모델에 보낼 꼴로 바꾼다. 앞선 답의 조회 기간도 함께 보낸다."""
+    """저장한 대화를 모델에 보낼 꼴로 바꾼다.
+
+    앞선 답의 함수 호출은 글자로 붙이지 않고 tool_calls 와 tool 결과 메시지로 되살린다.
+    글자로 붙였더니 모델이 그 꼴을 흉내 내 함수를 부르지 않고 호출 줄과 수치를 지어냈다.
+    """
     messages = []
-    for row in history[-RECENT_MESSAGES:]:
-        notes = [call_note(call) for call in row.get("tool_calls") or []]
-        messages.append({"role": row["role"], "content": "\n".join([row["content"], *notes])})
+    for index, row in enumerate(history[-RECENT_MESSAGES:]):
+        calls = row.get("tool_calls") or []
+        if row["role"] == "assistant" and calls:
+            ids = [f"history_{index}_{n}" for n in range(len(calls))]
+            messages.append(
+                {
+                    "role": "assistant",
+                    "content": "",
+                    "tool_calls": [
+                        {
+                            "id": call_id,
+                            "type": "function",
+                            "function": {
+                                "name": call["name"],
+                                "arguments": json.dumps(call["arguments"], ensure_ascii=False),
+                            },
+                        }
+                        for call_id, call in zip(ids, calls, strict=True)
+                    ],
+                }
+            )
+            messages += [
+                {
+                    "role": "tool",
+                    "tool_call_id": call_id,
+                    "content": json.dumps(call["result"], ensure_ascii=False),
+                }
+                for call_id, call in zip(ids, calls, strict=True)
+            ]
+        messages.append({"role": row["role"], "content": row["content"]})
     return messages
 
 
