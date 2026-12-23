@@ -105,24 +105,31 @@ form.addEventListener("submit", async (event) => {
   }
 });
 
-document.getElementById("new-chat").addEventListener("click", () => {
+function startNewChat() {
   conversationId = null;
   localStorage.removeItem("lastConversation");
   history.replaceState(null, "", location.pathname);
   log.replaceChildren();
   showFailure("");
-});
+}
+
+document.getElementById("new-chat").addEventListener("click", startNewChat);
 
 document.getElementById("delete-chat").addEventListener("click", async () => {
   if (!conversationId) return;
+  // 지우는 동안 질문을 보내면 지운 대화에 다시 저장되므로 함께 막는다.
+  for (const button of busyButtons) button.disabled = true;
+  input.disabled = true;
   try {
     const response = await fetch(`${API}/api/conversations/${conversationId}`, { method: "DELETE" });
     if (!response.ok) throw new Error(response.status);
+    startNewChat();
   } catch {
     showFailure("대화를 지우지 못했습니다.");
-    return;
+  } finally {
+    for (const button of busyButtons) button.disabled = false;
+    input.disabled = false;
   }
-  document.getElementById("new-chat").click();
 });
 
 loadSummary();

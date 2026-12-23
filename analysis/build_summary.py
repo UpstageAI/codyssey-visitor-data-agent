@@ -51,7 +51,7 @@ def clean(raw: pd.DataFrame) -> pd.DataFrame:
     daily = daily[(daily["date"] >= START) & (daily["date"] <= END)].reset_index(drop=True)
     # 앞뒤 14일(29일) 중앙값의 4배를 넘는 날을 이상치로 본다. 주말은 늘 평일보다 많아
     # 전체 분포의 사분위 기준(Q3 + 3 IQR)으로는 평범한 가을 주말까지 56일이 걸렸다.
-    # 공휴일 · 행사일처럼 실제로 많이 온 날이라 지우지 않고 표시만 한다.
+    # 공휴일 · 연휴처럼 실제로 많이 온 날이라 지우지 않고 표시만 한다.
     series = daily.set_index("date")["visitors"].asfreq("D")
     nearby = series.rolling(29, center=True, min_periods=15).median()
     daily["is_outlier"] = (series > OUTLIER_RATIO * nearby).reindex(daily["date"]).to_numpy()
@@ -121,6 +121,12 @@ def draw(daily: pd.DataFrame, frame: pd.DataFrame, months: pd.DataFrame) -> None
     plt.close(fig)
 
 
+def year_label(daily: pd.DataFrame, year: int) -> str:
+    """열두 달이 다 있지 않은 해는 들어 있는 달을 밝힌다(예: 2026(1 ~ 5월))."""
+    months = daily.loc[daily["date"].dt.year == year, "date"].dt.month
+    return str(year) if months.nunique() == 12 else f"{year}({months.min()} ~ {months.max()}월)"
+
+
 def summarize(daily: pd.DataFrame, gaps: list[str]) -> dict:
     top = daily.loc[daily["visitors"].idxmax()]
     low = daily.loc[daily["visitors"].idxmin()]
@@ -133,7 +139,7 @@ def summarize(daily: pd.DataFrame, gaps: list[str]) -> dict:
             "daily_median": int(daily["visitors"].median()),
             "daily_max": {"date": f"{top['date']:%Y-%m-%d}", "value": int(top["visitors"])},
             "daily_min": {"date": f"{low['date']:%Y-%m-%d}", "value": int(low["visitors"])},
-            "yearly_total": {str(year): int(total) for year, total in by_year.items()},
+            "yearly_total": {year_label(daily, year): int(total) for year, total in by_year.items()},
             "missing_dates": gaps,
             "outlier_days": int(daily["is_outlier"].sum()),
         },
