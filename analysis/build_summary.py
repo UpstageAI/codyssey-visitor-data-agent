@@ -139,7 +139,9 @@ def summarize(daily: pd.DataFrame, gaps: list[str]) -> dict:
             "daily_median": int(daily["visitors"].median()),
             "daily_max": {"date": f"{top['date']:%Y-%m-%d}", "value": int(top["visitors"])},
             "daily_min": {"date": f"{low['date']:%Y-%m-%d}", "value": int(low["visitors"])},
-            "yearly_total": {year_label(daily, year): int(total) for year, total in by_year.items()},
+            "yearly_total": {
+                year_label(daily, year): int(total) for year, total in by_year.items()
+            },
             "missing_dates": gaps,
             "outlier_days": int(daily["is_outlier"].sum()),
         },
