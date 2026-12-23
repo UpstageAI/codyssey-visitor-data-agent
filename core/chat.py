@@ -77,10 +77,12 @@ def answer(history: list[dict], question: str) -> tuple[str, list[dict]]:
         {"role": "user", "content": question},
     ]
     calls = []
-    for _ in range(MAX_TOOL_ROUNDS):
+    for round_number in range(MAX_TOOL_ROUNDS + 1):
+        # 마지막 한 번은 함수를 더 부르지 못하게 해, 받은 결과로 답을 끝내게 한다.
+        tool_choice = "none" if round_number == MAX_TOOL_ROUNDS else "auto"
         try:
             response = client.chat.completions.create(
-                model=MODEL, temperature=0, messages=messages, tools=TOOLS
+                model=MODEL, temperature=0, messages=messages, tools=TOOLS, tool_choice=tool_choice
             )
         except OpenAIError as error:
             raise ChatError(str(error)) from error

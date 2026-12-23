@@ -16,5 +16,5 @@ create index if not exists chat_messages_conversation_idx
 alter table chat_messages enable row level security;
 
 -- SQL 로 만든 표에는 API 역할 권한이 자동으로 붙지 않아 비밀 키로도 42501(권한 없음)이 났다.
--- 서버가 쓰는 비밀 키의 역할(service_role)에만 필요한 권한을 준다.
-grant select, insert, delete on chat_messages to service_role;
+-- 서버가 쓰는 비밀 키의 역할(service_role)에만 필요한 권한을 준다. 지우기는 내용을 비우는 update 다.
+grant select, insert, update on chat_messages to service_role;

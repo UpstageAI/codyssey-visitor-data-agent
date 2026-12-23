@@ -27,8 +27,11 @@ def _request(method: str, query: str = "", **kwargs) -> httpx.Response:
             **kwargs,
         )
         response.raise_for_status()
+    except httpx.HTTPStatusError as error:
+        # 오류 글에는 대화 식별자가 든 주소가 들어 있어 상태 코드만 남긴다.
+        raise StoreError(f"HTTP {error.response.status_code}") from error
     except httpx.HTTPError as error:
-        raise StoreError(str(error)) from error
+        raise StoreError(type(error).__name__) from error
     return response
 
 
@@ -41,18 +44,28 @@ def load(conversation_id: str) -> list[dict]:
     return _request("GET", query).json()
 
 
-def append(conversation_id: str, role: str, content: str, tool_calls: list[dict]) -> None:
-    row = {
-        "conversation_id": conversation_id,
-        "role": role,
-        "content": content,
-        "tool_calls": tool_calls,
-    }
-    _request("POST", json=row, headers={"Prefer": "return=minimal"})
+def append_turn(conversation_id: str, question: str, answer: str, tool_calls: list[dict]) -> None:
+    """질문과 답을 한 요청으로 저장한다. 둘 다 저장되거나 둘 다 안 된다."""
+    rows = [
+        {"conversation_id": conversation_id, "role": "user", "content": question, "tool_calls": []},
+        {
+            "conversation_id": conversation_id,
+            "role": "assistant",
+            "content": answer,
+            "tool_calls": tool_calls,
+        },
+    ]
+    _request("POST", json=rows, headers={"Prefer": "return=minimal"})
 
 
 def delete(conversation_id: str) -> None:
-    _request("DELETE", f"?conversation_id=eq.{conversation_id}")
+    """대화를 지운다. 행을 없애면 하루 질문 수도 줄어 상한을 피할 수 있어 내용만 비운다."""
+    _request(
+        "PATCH",
+        f"?conversation_id=eq.{conversation_id}",
+        json={"conversation_id": "deleted", "content": "", "tool_calls": []},
+        headers={"Prefer": "return=minimal"},
+    )
 
 
 def questions_today() -> int:

@@ -20,7 +20,9 @@ app = FastAPI(title="독립기념관 관람객 데이터 도우미")
 # 화면을 다른 주소에 따로 배포했을 때 그 주소의 요청만 받는다(쉼표로 여러 개). 비우면 같은 주소만.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[o for o in os.environ.get("ALLOWED_ORIGINS", "").split(",") if o],
+    allow_origins=[
+        o.strip() for o in os.environ.get("ALLOWED_ORIGINS", "").split(",") if o.strip()
+    ],
     allow_methods=["GET", "POST", "DELETE"],
     allow_headers=["Content-Type"],
 )
@@ -73,8 +75,7 @@ def chat(question: Question) -> JSONResponse:
         logger.warning("LLM 호출 실패: %s", failure)
         return error(502, CHAT_ERROR)
     try:
-        store.append(conversation_id, "user", question.message, [])
-        store.append(conversation_id, "assistant", reply, calls)
+        store.append_turn(conversation_id, question.message, reply, calls)
     except store.StoreError as failure:
         logger.warning("대화 저장 실패: %s", failure)
         return error(503, STORE_ERROR)

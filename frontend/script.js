@@ -1,6 +1,8 @@
 const form = document.getElementById("chat-form");
 const input = form.elements.message;
 const sendButton = form.querySelector("button");
+// 답을 기다리는 동안에는 대화를 바꾸거나 지우지 못하게 함께 막는다.
+const busyButtons = [sendButton, document.getElementById("new-chat"), document.getElementById("delete-chat")];
 const log = document.getElementById("log");
 const waiting = document.getElementById("waiting");
 const failure = document.getElementById("failure");
@@ -75,7 +77,7 @@ form.addEventListener("submit", async (event) => {
   addMessage("user", message);
   input.value = "";
   waiting.hidden = false;
-  sendButton.disabled = true;
+  for (const button of busyButtons) button.disabled = true;
   try {
     const response = await fetch(`${API}/api/chat`, {
       method: "POST",
@@ -93,7 +95,7 @@ form.addEventListener("submit", async (event) => {
     showFailure(CHAT_ERROR);
   } finally {
     waiting.hidden = true;
-    sendButton.disabled = false;
+    for (const button of busyButtons) button.disabled = false;
   }
 });
 
@@ -107,8 +109,10 @@ document.getElementById("new-chat").addEventListener("click", () => {
 
 document.getElementById("delete-chat").addEventListener("click", async () => {
   if (!conversationId) return;
-  const response = await fetch(`${API}/api/conversations/${conversationId}`, { method: "DELETE" });
-  if (!response.ok) {
+  try {
+    const response = await fetch(`${API}/api/conversations/${conversationId}`, { method: "DELETE" });
+    if (!response.ok) throw new Error(response.status);
+  } catch {
     showFailure("대화를 지우지 못했습니다.");
     return;
   }
