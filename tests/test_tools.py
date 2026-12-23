@@ -1,6 +1,6 @@
 import json
 
-from core.tools import get_visitor_stats, load_daily, run_tool
+from core.tools import get_visitor_stats, get_weekday_average, load_daily, run_tool
 
 
 def expected_total(start, end):
@@ -36,3 +36,11 @@ def test_bad_tool_name_or_arguments_become_an_error_result():
     assert "error" in run_tool(
         "get_visitor_stats", json.dumps({"start_date": "2025-13-01", "end_date": "2025-12-31"})
     )
+
+
+def test_weekday_average_groups_days_by_weekday():
+    result = get_weekday_average("2025-03-03", "2025-03-16")  # 월요일부터 두 주
+    daily = load_daily()
+    mondays = [v for d, v in daily.items() if d.isoformat() in ("2025-03-03", "2025-03-10")]
+    assert result["weekday_mean"]["월"] == round(sum(mondays) / 2, 1)
+    assert list(result["weekday_mean"]) == ["월", "화", "수", "목", "금", "토", "일"]

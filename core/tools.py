@@ -27,6 +27,15 @@ TOOLS = [
             "parameters": PERIOD_PARAMETERS,
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_weekday_average",
+            "description": "시작일부터 종료일까지 요일별(월 ~ 일) 하루 평균 관람객 수를 계산한다. "
+            "어느 요일에 많이 오는지, 요일마다 몇 명인지 묻는 질문에 쓴다.",
+            "parameters": PERIOD_PARAMETERS,
+        },
+    },
 ]
 
 
@@ -68,7 +77,18 @@ def get_visitor_stats(start_date: str, end_date: str) -> dict:
     return {**info, "days": len(rows), "total": total, "daily_mean": round(total / len(rows), 1)}
 
 
-FUNCTIONS = {"get_visitor_stats": get_visitor_stats}
+def get_weekday_average(start_date: str, end_date: str) -> dict:
+    rows, info = select_period(start_date, end_date)
+    if not rows:
+        return info
+    by_weekday: dict[str, list[int]] = {name: [] for name in WEEKDAYS}
+    for day, value in rows.items():
+        by_weekday[WEEKDAYS[day.weekday()]].append(value)
+    means = {name: round(sum(v) / len(v), 1) for name, v in by_weekday.items() if v}
+    return {**info, "days": len(rows), "weekday_mean": means}
+
+
+FUNCTIONS = {"get_visitor_stats": get_visitor_stats, "get_weekday_average": get_weekday_average}
 
 
 def run_tool(name: str, arguments: str) -> dict:
