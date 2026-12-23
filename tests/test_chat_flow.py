@@ -19,12 +19,13 @@ class FakeSupabase:
     def __call__(self, method, url, headers=None, json=None, **_):
         query = url.split("?", 1)[1] if "?" in url else ""
         if method == "POST":
-            self.rows += json if isinstance(json, list) else [json]
-            return SimpleNamespace(raise_for_status=lambda: None, headers={}, json=lambda: None)
+            row = {**json, "id": len(self.rows) + 1}
+            self.rows.append(row)
+            return SimpleNamespace(raise_for_status=lambda: None, headers={}, json=lambda: [row])
         if method == "PATCH":
-            target = query.split("conversation_id=eq.")[1]
+            field, value = query.split("=eq.")
             for row in self.rows:
-                if row["conversation_id"] == target:
+                if str(row[field.lstrip("?")]) == value:
                     row.update(json)
             return SimpleNamespace(raise_for_status=lambda: None, headers={}, json=lambda: None)
         if "role=eq.user" in query:
@@ -89,3 +90,24 @@ def test_deleting_a_chat_does_not_give_back_the_daily_limit(monkeypatch):
     assert client.delete(f"/api/conversations/{conversation}").status_code == 200
     assert client.get(f"/api/conversations/{conversation}").json()["messages"] == []
     assert client.post("/api/chat", json={"message": "또 물어요"}).status_code == 429
+
+
+class BrokenOpenAI(FakeOpenAI):
+    def create(self, **_):
+        raise chat.OpenAIError("service down")
+
+
+def test_a_question_whose_answer_failed_still_counts(monkeypatch):
+    monkeypatch.setenv("UPSTAGE_API_KEY", "test")
+    monkeypatch.setenv("SUPABASE_URL", "https://example.supabase.co")
+    monkeypatch.setenv("SUPABASE_SECRET_KEY", "test")
+    database = FakeSupabase()
+    monkeypatch.setattr(store.httpx, "request", database)
+    monkeypatch.setattr(chat, "OpenAI", BrokenOpenAI)
+    monkeypatch.setattr(app, "DAILY_QUESTION_LIMIT", 1)
+    client = TestClient(app.app)
+    failed = client.post("/api/chat", json={"message": "3월 첫 주 합계는?"})
+    assert failed.status_code == 502
+    assert [row["conversation_id"] for row in database.rows] == ["retired"]
+    monkeypatch.setattr(chat, "OpenAI", FakeOpenAI)
+    assert client.post("/api/chat", json={"message": "다시 물어요"}).status_code == 429

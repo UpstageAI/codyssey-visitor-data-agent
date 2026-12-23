@@ -88,7 +88,9 @@ def answer(history: list[dict], question: str) -> tuple[str, list[dict]]:
             raise ChatError(str(error)) from error
         message = response.choices[0].message
         if not message.tool_calls:
-            return (message.content or "").strip(), calls
+            if not (message.content or "").strip():
+                raise ChatError("빈 답")
+            return message.content.strip(), calls
         messages.append(message.model_dump(include={"role", "content", "tool_calls"}))
         for tool_call in message.tool_calls:
             result = run_tool(tool_call.function.name, tool_call.function.arguments)

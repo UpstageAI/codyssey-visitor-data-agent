@@ -21,7 +21,7 @@ function callNote(call) {
   return `[함수 호출: ${call.name} ${call.arguments.start_date} ~ ${call.arguments.end_date}]`;
 }
 
-function addMessage(role, content, calls = []) {
+function addMessage(role, content, calls = [], scroll = true) {
   const item = document.createElement("li");
   item.className = role;
   const who = document.createElement("strong");
@@ -36,7 +36,7 @@ function addMessage(role, content, calls = []) {
     item.append(note);
   }
   log.append(item);
-  item.scrollIntoView({ block: "end" });
+  if (scroll) item.scrollIntoView({ block: "end" });
 }
 
 function remember(id) {
@@ -57,15 +57,19 @@ async function loadSummary() {
 
 async function loadConversation() {
   if (!conversationId) return;
+  for (const button of busyButtons) button.disabled = true;
   try {
     const response = await fetch(`${API}/api/conversations/${conversationId}`);
     const data = await response.json();
     if (!response.ok) throw new Error(data.error);
     if (data.messages.length === 0) return;
     remember(conversationId);
-    for (const row of data.messages) addMessage(row.role, row.content, row.tool_calls);
+    // 다시 불러올 때는 위쪽 요약 띠가 보이게 스크롤하지 않는다.
+    for (const row of data.messages) addMessage(row.role, row.content, row.tool_calls, false);
   } catch {
     showFailure("저장한 대화를 불러오지 못했습니다.");
+  } finally {
+    for (const button of busyButtons) button.disabled = false;
   }
 }
 
@@ -87,12 +91,14 @@ form.addEventListener("submit", async (event) => {
     const data = await response.json();
     if (!response.ok) {
       showFailure(data.error || CHAT_ERROR);
+      input.value = message; // 실패한 질문을 다시 보낼 수 있게 되돌려 둔다
       return;
     }
     remember(data.conversation_id);
     addMessage("assistant", data.answer, data.tool_calls);
   } catch {
     showFailure(CHAT_ERROR);
+    input.value = message;
   } finally {
     waiting.hidden = true;
     for (const button of busyButtons) button.disabled = false;

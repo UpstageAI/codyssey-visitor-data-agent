@@ -64,10 +64,13 @@ def chat(question: Question) -> JSONResponse:
     conversation_id = question.conversation_id or secrets.token_urlsafe(16)
     if not store.valid_id(conversation_id):
         return error(400, "대화 식별자가 올바르지 않습니다.")
+    # 질문을 먼저 저장하고 센다. 동시에 몰려도, LLM 이 실패해도 그 질문은 상한에 든다.
     try:
-        if store.questions_today() >= DAILY_QUESTION_LIMIT:
-            return error(429, "오늘 받을 수 있는 질문 수를 다 썼습니다. 내일 다시 와 주세요.")
         history = store.load(conversation_id)
+        question_id = store.add(conversation_id, "user", question.message, [])
+        if store.questions_today() > DAILY_QUESTION_LIMIT:
+            store.retire(question_id)
+            return error(429, "오늘 받을 수 있는 질문 수를 다 썼습니다. 내일 다시 와 주세요.")
     except store.StoreError as failure:
         logger.warning("데이터베이스 실패: %s", failure)
         return error(503, STORE_ERROR)
@@ -75,9 +78,13 @@ def chat(question: Question) -> JSONResponse:
         reply, calls = answer(history, question.message)
     except ChatError as failure:
         logger.warning("LLM 호출 실패: %s", failure)
+        try:
+            store.retire(question_id)
+        except store.StoreError as retire_failure:
+            logger.warning("데이터베이스 실패: %s", retire_failure)
         return error(502, CHAT_ERROR)
     try:
-        store.append_turn(conversation_id, question.message, reply, calls)
+        store.add(conversation_id, "assistant", reply, calls)
     except store.StoreError as failure:
         logger.warning("대화 저장 실패: %s", failure)
         return error(503, STORE_ERROR)

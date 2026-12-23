@@ -44,18 +44,26 @@ def load(conversation_id: str) -> list[dict]:
     return _request("GET", query).json()
 
 
-def append_turn(conversation_id: str, question: str, answer: str, tool_calls: list[dict]) -> None:
-    """질문과 답을 한 요청으로 저장한다. 둘 다 저장되거나 둘 다 안 된다."""
-    rows = [
-        {"conversation_id": conversation_id, "role": "user", "content": question, "tool_calls": []},
-        {
-            "conversation_id": conversation_id,
-            "role": "assistant",
-            "content": answer,
-            "tool_calls": tool_calls,
-        },
-    ]
-    _request("POST", json=rows, headers={"Prefer": "return=minimal"})
+def add(conversation_id: str, role: str, content: str, tool_calls: list[dict]) -> int:
+    """한 행을 저장하고 그 행의 id 를 돌려준다."""
+    row = {
+        "conversation_id": conversation_id,
+        "role": role,
+        "content": content,
+        "tool_calls": tool_calls,
+    }
+    response = _request("POST", "?select=id", json=row, headers={"Prefer": "return=representation"})
+    return response.json()[0]["id"]
+
+
+def retire(row_id: int) -> None:
+    """답을 받지 못한 질문을 대화에서 뺀다. 행은 남겨 오늘 질문 수에는 그대로 센다."""
+    _request(
+        "PATCH",
+        f"?id=eq.{row_id}",
+        json={"conversation_id": "retired", "content": "", "tool_calls": []},
+        headers={"Prefer": "return=minimal"},
+    )
 
 
 def delete(conversation_id: str) -> None:
