@@ -1,0 +1,21 @@
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  background: #f6f7f9;
+  color: #1f2328;
+}
+
+main {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 28px 20px;
+}
+
+h1 {
+  margin: 0 0 8px;
+}
+
+.intro,
+.status {
+  color: #57606a;
+}

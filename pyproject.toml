@@ -3,8 +3,10 @@ name = "codyssey-visitor-data-agent"
 version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
+    "fastapi==0.168.4",
     "matplotlib==3.10.3",
     "pandas==2.3.3",
+    "uvicorn==0.58.0",
 ]
 
 [dependency-groups]
